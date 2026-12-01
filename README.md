@@ -2,7 +2,7 @@
 
 **Live page: https://shereearmistead.github.io/paleolatitude-explorer/**
 
-Put any present-day location back where it sat at any age up to 1800 million years ago, using published plate reconstructions. Type a latitude and longitude or click the map, move through time with the slider or type an age, and read the palaeolatitude, or follow it through time on the chart. Everything runs in your browser; locations you enter are not sent anywhere.
+Put any present-day location back where it sat at any age up to 1800 million years ago, using published plate reconstructions. Type a latitude and longitude or click the map, move through time with the slider or type an age, and read the paleolatitude, or follow it through time on the chart. Everything runs in your browser; locations you enter are not sent anywhere.
 
 ## Reconstructions
 
@@ -16,9 +16,9 @@ The plate models are the published work of their authors; please cite them if yo
 
 ## How far to trust the numbers
 
-- Palaeolatitude comes from palaeomagnetism and is the best-constrained part.
-- Palaeolongitude is not measured by palaeomagnetism; each model sets it by its own choices, so treat it as indicative only.
-- Before about 540 Ma the models rest on far fewer palaeomagnetic poles and can disagree by tens of degrees; compare the models on the chart.
+- Paleolatitude comes from paleomagnetism and is the best-constrained part.
+- Paleolongitude is not measured by paleomagnetism; each model sets it by its own choices, so treat it as indicative only.
+- Before about 540 Ma the models rest on far fewer paleomagnetic poles and can disagree by tens of degrees; compare the models on the chart.
 
 ## How it works
 

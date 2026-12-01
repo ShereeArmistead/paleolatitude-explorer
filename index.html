@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a reference tool for geologists, calm and exact
-   IDEA a palaeogeographic map as a live tool: slate ocean, grey-brown continents, plate boundaries by type
+   IDEA a paleogeographic map as a live tool: slate ocean, grey-brown continents, plate boundaries by type
    PICTURE a large Robinson map of the reconstruction, live with the age controls
    COLOUR off-white slide ground #f2f4f4, slate ocean #2c3b4b, land #5f5a52 with #c8ced6 outlines, the talk's boundary colours
    TYPE Barlow Condensed for titles and big numbers + Barlow for text
@@ -132,7 +132,7 @@ footer{font-size:14px;color:var(--muted);border-top:1px solid var(--rule)}
   </div>
 
   <section class="chartbox" style="margin-top:20px">
-    <h2>Palaeolatitude through time</h2>
+    <h2>Paleolatitude through time</h2>
     <p class="hint" style="margin:0 0 8px">Click or drag on the chart to jump to that age. Solid line: the reconstruction chosen above; the other two are dashed or dotted, for comparison (see the key below the chart).</p>
     <div class="chart" id="chart"><svg id="chartsvg"></svg></div>
     <div class="key" id="key"></div>
@@ -143,9 +143,9 @@ footer{font-size:14px;color:var(--muted);border-top:1px solid var(--rule)}
   <div>
     <h3>How far to trust the numbers</h3>
     <ul>
-      <li><b>Palaeolatitude is the reliable part.</b> It comes from palaeomagnetism, which records how far a rock was from the pole.</li>
-      <li><b>Palaeolongitude is not measured.</b> Palaeomagnetism cannot fix it, so each model sets it by its own choices. Treat it, and the east–west position on the map, as indicative only.</li>
-      <li><b>Older means less certain.</b> Before about 540 Ma the models rest on far fewer palaeomagnetic poles, and they can disagree by tens of degrees. Compare the lines for the three models in the chart.</li>
+      <li><b>Paleolatitude is the reliable part.</b> It comes from paleomagnetism, which records how far a rock was from the pole.</li>
+      <li><b>Paleolongitude is not measured.</b> Paleomagnetism cannot fix it, so each model sets it by its own choices. Treat it, and the east–west position on the map, as indicative only.</li>
+      <li><b>Older means less certain.</b> Before about 540 Ma the models rest on far fewer paleomagnetic poles, and they can disagree by tens of degrees. Compare the lines for the three models in the chart.</li>
       <li><b>The age you choose matters.</b> Some continents moved fast in the Neoproterozoic (30° of latitude in 50 million years is not unusual in these models), so an uncertain age means an uncertain latitude. Read the chart across your age range, not one point.</li>
       <li>Modern coastlines are drawn so you can recognise the continents. They did not exist at the time.</li>
       <li>Plate boundaries are each model's own, saved every 5 million years. The Scotese model has none to show.</li>
@@ -356,7 +356,7 @@ function draw() {
   }
   ctx.beginPath(); path({type: 'Sphere'}); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1; ctx.stroke();
   ctx.font = '12px Barlow, sans-serif'; ctx.fillStyle = css('--onmap'); ctx.textAlign = 'left';
-  for (const lat of [-60, -30, 0, 30, 60]) {     // palaeolatitude lines labelled at the left edge
+  for (const lat of [-60, -30, 0, 30, 60]) {     // paleolatitude lines labelled at the left edge
     const xy = proj([S.lon0 - 179.9, lat]);
     if (xy) ctx.fillText(lat === 0 ? 'Equator' : (Math.abs(lat) + '°' + (lat > 0 ? 'N' : 'S')), xy[0] + 6, xy[1] - 3);
   }
@@ -414,7 +414,7 @@ function renderLocs() {
     if (p.none) flag = 'Not on any plate polygon in this model.';
     else if (!p.ok && S.t > 0) flag = `No rotation for plate ${p.plate} at ${S.t} Ma in this model.`;
     else {
-      big = fmt(p.ll[1], 'N', 'S'); small = `palaeolongitude ${fmt(p.ll[0], 'E', 'W')} · plate ${p.plate}`;
+      big = fmt(p.ll[1], 'N', 'S'); small = `paleolongitude ${fmt(p.ll[0], 'E', 'W')} · plate ${p.plate}`;
       if (S.t > p.begin) flag = `This model's polygon for this crust begins at ${p.begin} Ma, younger than ${S.t} Ma. The rotation is shown anyway; treat with care.`;
     }
     return `<div class="loc"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>
@@ -431,7 +431,7 @@ $('addform').addEventListener('submit', e => {
   addLoc($('fname').value.trim(), lat, lon); $('fname').value = $('flat').value = $('flon').value = '';
 });
 
-/* ---------- palaeolatitude chart: older on the left, as in GPlates ---------- */
+/* ---------- paleolatitude chart: older on the left, as in GPlates ---------- */
 const svg = $('chartsvg');
 function series(d, loc) {
   const out = [], step = d.max_age > 1200 ? 4 : 2;
