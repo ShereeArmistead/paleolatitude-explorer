@@ -1,0 +1,23 @@
+[
+ {
+  "key": "merdith2021",
+  "name": "Merdith et al. (2021)",
+  "cite": "Merdith, A.S. et al. 2021. Extending full-plate tectonic models into deep time: linking the Neoproterozoic and the Phanerozoic. Earth-Science Reviews 214, 103477. doi:10.1016/j.earscirev.2020.103477",
+  "max_age": 1000,
+  "boundaries": true
+ },
+ {
+  "key": "cao2024",
+  "name": "Cao et al. (2024)",
+  "cite": "Cao, X. et al. 2024. A deep-time plate tectonic model for the past 1.8 billion years (built on Merdith et al. 2021 for 0-1000 Ma). Geoscience Frontiers 15, 101922. doi:10.1016/j.gsf.2024.101922",
+  "max_age": 1800,
+  "boundaries": true
+ },
+ {
+  "key": "scotese2008",
+  "name": "Scotese (2008), PALEOMAP",
+  "cite": "Scotese, C.R. 2008. PALEOMAP Project rotation model, as distributed with Cao, W. et al. 2018 (supplementary material), Earth and Planetary Science Letters.",
+  "max_age": 1100,
+  "boundaries": false
+ }
+]

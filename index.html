@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paleolatitude Explorer</title>
+<meta name="description" content="Put any present-day location back where it was, at any age to 1800 Ma, in published plate reconstructions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference tool for geologists, calm and exact
+   IDEA a palaeogeographic map as a live tool: slate ocean, grey-brown continents, plate boundaries by type
+   PICTURE a large Robinson map of the reconstruction, live with the age controls
+   COLOUR off-white slide ground #f2f4f4, slate ocean #2c3b4b, land #5f5a52 with #c8ced6 outlines, the talk's boundary colours
+   TYPE Barlow Condensed for titles and big numbers + Barlow for text
+   LAYOUT laptop: map left (wide), locations + readout right; chart full width beneath. Phone: title, map, age, locations, chart */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f4f4,#0b0f16);--ink:light-dark(#1d2430,#ffffff);--muted:light-dark(#4a5563,#b8c2d0);
+--rule:light-dark(#d3d9de,#2a3646);--panel:light-dark(#ffffff,#121923);
+--ocean:light-dark(#2c3b4b,#16202b);--grid:light-dark(#3e4f61,#2a3646);--land:#5f5a52;--outline:#c8ced6;--coast:#a39a8a;
+--onmap:#a9b6c3;--btn:light-dark(#2c3b4b,#c8ced6);--btnink:light-dark(#ffffff,#0b0f16);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1360px;margin:0 auto}
+h1{font:700 clamp(34px,5vw,50px)/1.02 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.lede{color:var(--muted);margin:6px 0 0;max-width:72ch}
+header.band{padding-bottom:12px}
+.top{display:grid;gap:20px;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);align-items:start}
+.mapbox{background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.fig{position:relative;aspect-ratio:2/1;min-height:200px;touch-action:pan-y}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--rule)}
+.bigage{font:700 clamp(30px,4vw,42px)/1 "Barlow Condensed",sans-serif;white-space:nowrap;min-width:3.4em}
+.bigage small{font-size:.5em;font-weight:600;margin-left:3px}
+.slider{flex:1 1 260px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;color:var(--muted);white-space:nowrap}
+.slider input{width:100%;accent-color:var(--btn);height:32px;margin:0}
+.maphint{font-size:13px;color:var(--muted);margin-left:auto}
+label{font-size:14px;color:var(--muted)}
+input[type=number],input[type=text],select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 9px}
+input[type=number]{width:6.2em}
+button{font:600 15px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 12px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+button.primary{background:var(--btn);border-color:var(--btn);color:var(--btnink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 14px;border-top:1px solid var(--rule);font-size:13.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid}
+.legend i.sw{height:12px;width:18px;border:1px solid var(--outline);background:var(--land)}
+aside{display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px}
+.addform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.addform input{width:100%}
+.addform button{grid-column:1/-1}
+.hint{font-size:14px;color:var(--muted);margin:6px 0 0}
+.loc{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--rule);align-items:baseline}
+.loc:first-of-type{border-top:0}
+.dot{width:14px;height:14px;border-radius:50%;align-self:center;border:2px solid #0b0f16}
+.lname{font-weight:600;overflow-wrap:anywhere}
+.lnow{font-size:14px;color:var(--muted)}
+.plat{font:700 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap;text-align:right}
+.plat small{display:block;font:500 13px Barlow,sans-serif;color:var(--muted);margin-top:3px}
+.flag{grid-column:2/-1;font-size:13.5px;color:var(--warn)}
+.del{grid-column:4;grid-row:1;align-self:center;min-height:30px;width:30px;padding:0;font-size:18px;line-height:1;color:var(--muted)}
+.empty{color:var(--muted);font-size:15px}
+.chartbox{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px}
+.chart{position:relative;height:300px;background:var(--ocean);border-radius:6px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
+svg text{font:13px Barlow,sans-serif;fill:var(--onmap)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--muted);margin-top:8px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 32px}
+.notes h3{font:700 19px/1.2 "Barlow Condensed",sans-serif;margin:14px 0 4px}
+.notes p,.notes li{font-size:15px;margin:0 0 8px;max-width:68ch}
+.notes ul{padding-left:18px;margin:0}
+.share{display:flex;gap:8px;margin-top:10px}
+.share input{flex:1}
+footer{font-size:14px;color:var(--muted);border-top:1px solid var(--rule)}
+.status{font-size:14px;color:var(--muted)}
+@media(max-width:980px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.addform{grid-template-columns:1fr 1fr}.addform input:first-child{grid-column:1/-1}.chart{height:250px}.maphint{display:none}}
+[hidden]{display:none!important}
+</style>
+
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Paleolatitude Explorer</h1>
+  <p class="lede">Put any present-day location back where it sat at any age up to 1800 million years ago, using published plate reconstructions. Type a latitude and longitude or click the map, then move through time.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="top">
+    <section class="mapbox" aria-label="Reconstructed map">
+      <div class="fig" id="fig"><canvas id="map"></canvas></div>
+      <div class="controls">
+        <span class="bigage" id="bigage">0<small>Ma</small></span>
+        <button id="play" aria-label="Play from older to younger">Play</button>
+        <div class="slider"><span id="smax">1000 Ma</span><input type="range" id="slider" min="0" max="1000" step="1" value="0" dir="rtl" aria-label="Age, older on the left"><span>0 Ma</span></div>
+        <label for="age">Age (Ma)</label><input type="number" id="age" min="0" max="1000" step="1" value="0">
+      </div>
+      <div class="controls">
+        <label for="model">Reconstruction</label>
+        <select id="model"></select>
+        <button id="centre">Centre on locations</button>
+        <span class="status" id="status"></span>
+        <span class="maphint">Click the map to add a location · drag sideways to pan</span>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h2>Locations</h2>
+        <div id="locs"></div>
+        <form class="addform" id="addform" autocomplete="off">
+          <input type="text" id="fname" placeholder="Name (optional)" aria-label="Name">
+          <input type="number" id="flat" placeholder="Lat" step="any" min="-90" max="90" required aria-label="Present-day latitude">
+          <input type="number" id="flon" placeholder="Lon" step="any" min="-180" max="360" required aria-label="Present-day longitude">
+          <button class="primary" type="submit">Add location</button>
+        </form>
+        <p class="hint">Present-day latitude and longitude in decimal degrees; south and west are negative.</p>
+      </section>
+      <section class="panel">
+        <h2>Share this view</h2>
+        <p class="hint" style="margin-top:0">This link opens the page with these locations, age and reconstruction.</p>
+        <div class="share"><input type="text" id="sharelink" readonly aria-label="Link to this view"><button id="copy">Copy</button></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="chartbox" style="margin-top:20px">
+    <h2>Palaeolatitude through time</h2>
+    <p class="hint" style="margin:0 0 8px">Click or drag on the chart to jump to that age. Solid line: the reconstruction chosen above; the other two are dashed or dotted, for comparison (see the key below the chart).</p>
+    <div class="chart" id="chart"><svg id="chartsvg"></svg></div>
+    <div class="key" id="key"></div>
+  </section>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap notes">
+  <div>
+    <h3>How far to trust the numbers</h3>
+    <ul>
+      <li><b>Palaeolatitude is the reliable part.</b> It comes from palaeomagnetism, which records how far a rock was from the pole.</li>
+      <li><b>Palaeolongitude is not measured.</b> Palaeomagnetism cannot fix it, so each model sets it by its own choices. Treat it, and the east–west position on the map, as indicative only.</li>
+      <li><b>Older means less certain.</b> Before about 540 Ma the models rest on far fewer palaeomagnetic poles, and they can disagree by tens of degrees. Compare the lines for the three models in the chart.</li>
+      <li><b>The age you choose matters.</b> Some continents moved fast in the Neoproterozoic (30° of latitude in 50 million years is not unusual in these models), so an uncertain age means an uncertain latitude. Read the chart across your age range, not one point.</li>
+      <li>Modern coastlines are drawn so you can recognise the continents. They did not exist at the time.</li>
+      <li>Plate boundaries are each model's own, saved every 5 million years. The Scotese model has none to show.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>The reconstructions</h3>
+    <div id="cites"></div>
+    <h3>How the page works</h3>
+    <p>Each location is assigned to the plate it sits on today (from the model's static polygons), then rotated with that model's rotation file, using the same calculation as GPlates. It was checked against pygplates at 3000 random plates, ages and locations for each model and agrees exactly. Everything runs in your browser; locations you enter are not sent anywhere.</p>
+    <p>A warning appears if the model has no rotation for the location's plate at that age, or if the model's polygon for that crust only begins at a younger age.</p>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Made by Sheree Armistead, University of Tasmania. Plate models are the published work of their authors (cited above); please cite them if you use these positions.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo-projection@4.0.0/dist/d3-geo-projection.min.js"></script>
+<script>
+{
+const COLORS = ['#ffd23f', '#5ad1ff', '#b5f05a', '#ffffff', '#ff9de6', '#e0c3ff', '#ffb38a', '#8fe3cf'];
+// plate boundary colours and widths, by boundary type, in the order of the data's type list
+const BOUNDARIES = [['subduction zone', '#ff4d6d', 2.2], ['orogenic belt', '#f39a3c', 1.8], ['mid-ocean ridge', '#38c9b0', 1.6], ['transform', '#b48cff', 1.3], ['inferred boundary', '#d9c27a', 1.3]];
+const OTHER_BOUNDARY = ['other boundary', '#8e9aa6', 1.0];
+const DEFAULT_LOCS = [{name: 'Central African Copperbelt', lat: -12.5, lon: 27.5},
+  {name: 'Nifty (Cu), Yeneena Basin', lat: -21.655, lon: 121.571}, {name: 'NW Amadeus Basin', lat: -23, lon: 128}];
+// chart line pattern for each model when it is not the chosen one (the chosen one is solid)
+const DASH = {merdith2021: {dash: '10 5', cap: 'butt'}, cao2024: {dash: '4 4', cap: 'butt'}, scotese2008: {dash: '0.1 4.5', cap: 'round'}};
+const dashOf = k => DASH[k] || {dash: '6 4', cap: 'butt'};
+const S = {models: [], data: {}, bnd: {}, key: null, t: 0, locs: [], lon0: 125, userTurned: false, playing: false};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const R2D = 180 / Math.PI, D2R = Math.PI / 180;
+
+/* ---------- rotations: identical to build_data.py, which was checked against pygplates ---------- */
+const qmul = (a, b) => [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3], a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2], a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1], a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+function slerp(a, b, f) {
+  let d = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];
+  if (d < 0) { b = b.map(x => -x); d = -d; }
+  let r;
+  if (d > 0.9999999) r = a.map((x, i) => x + f * (b[i] - x));
+  else { const th = Math.acos(d), s1 = Math.sin((1-f)*th)/Math.sin(th), s2 = Math.sin(f*th)/Math.sin(th); r = a.map((x, i) => s1*x + s2*b[i]); }
+  const n = Math.hypot(...r); return r.map(x => x / n);
+}
+function relative(rot, plate, t) {
+  for (const [fixed, rows] of rot[plate] || []) {
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const t0 = rows[i][0], t1 = rows[i+1][0];
+      if (Math.min(t0, t1) <= t && t <= Math.max(t0, t1)) {
+        const f = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+        return [fixed, slerp(rows[i].slice(1), rows[i+1].slice(1), f)];
+      }
+    }
+  }
+  return [null, null];
+}
+function total(rot, plate, t) {           // {q, ok}; ok=false: chain broken, no rotation (as GPlates)
+  let q = [1, 0, 0, 0];
+  for (let k = 0; k < 60; k++) {
+    if (plate === 0) return {q, ok: true};
+    const [fixed, r] = relative(rot, plate, t);
+    if (fixed === null) return {q: [1, 0, 0, 0], ok: false};
+    q = qmul(r, q); plate = fixed;
+  }
+  return {q: [1, 0, 0, 0], ok: false};
+}
+const matrix = ([w, x, y, z]) => [1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y), 2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x), 2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)];
+const toXYZ = (lon, lat) => [Math.cos(lat*D2R)*Math.cos(lon*D2R), Math.cos(lat*D2R)*Math.sin(lon*D2R), Math.sin(lat*D2R)];
+const apply = (m, v) => [m[0]*v[0]+m[1]*v[1]+m[2]*v[2], m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];
+const applyT = (m, v) => [m[0]*v[0]+m[3]*v[1]+m[6]*v[2], m[1]*v[0]+m[4]*v[1]+m[7]*v[2], m[2]*v[0]+m[5]*v[1]+m[8]*v[2]];
+const toLonLat = v => [Math.atan2(v[1], v[0]) * R2D, Math.asin(Math.max(-1, Math.min(1, v[2]))) * R2D];
+
+/* ---------- loading ---------- */
+function prepare(d) {
+  const mk = (f, closed) => ({p: f.p, b: f.b == null ? Infinity : f.b, e: f.e || 0, rings: f.g.map(r => {
+    // corners exactly on a pole or on the ±180° line (Antarctica's outline has both) confuse the map
+    // drawing at 0 Ma, when nothing is rotated off them; move them 0.01° (about 1 km) inwards
+    let pts = []; for (let i = 0; i < r.length; i += 2) pts.push([Math.max(-179.99, Math.min(179.99, r[i])), Math.max(-89.99, Math.min(89.99, r[i+1]))]);
+    if (closed) {
+      if (d3.geoArea({type: 'Polygon', coordinates: [[...pts, pts[0]]]}) > 2 * Math.PI) pts.reverse();
+      pts.push(pts[0]);
+    }
+    return {ll: pts, xyz: pts.map(([lo, la]) => toXYZ(lo, la))};
+  })});
+  d.plates = d.plates.map(f => { const o = mk(f, true); o.shape = {type: 'MultiPolygon', coordinates: o.rings.map(r => [r.ll])}; o.bounds = d3.geoBounds(o.shape); return o; });
+  d.continents = d.continents.map(f => mk(f, true));
+  d.coastlines = d.coastlines.map(f => mk(f, false));
+  d.cache = new Map();
+  return d;
+}
+async function load(key) {
+  if (S.data[key]) return S.data[key];
+  const r = await fetch(`data/${key}.json`); if (!r.ok) throw new Error(key);
+  return (S.data[key] = prepare(await r.json()));
+}
+async function loadBoundaries(key) {
+  const m = S.models.find(x => x.key === key); if (!m || !m.boundaries || key in S.bnd) return;
+  S.bnd[key] = null;
+  try { const r = await fetch(`data/${key}-boundaries.json`); if (!r.ok) throw new Error(key); S.bnd[key] = await r.json(); legendKey = ''; draw(); }
+  catch (e) { delete S.bnd[key]; }
+}
+function plateRot(d, plate, t) {           // cached per age
+  const k = plate + '@' + t; let v = d.cache.get(k);
+  if (!v) { const r = total(d.rotations, plate, t); v = {m: matrix(r.q), ok: r.ok}; if (d.cache.size > 60000) d.cache.clear(); d.cache.set(k, v); }
+  return v;
+}
+const inBounds = (b, [lon, lat]) => lat >= b[0][1] - .01 && lat <= b[1][1] + .01 && (b[0][0] <= b[1][0] ? lon >= b[0][0] - .01 && lon <= b[1][0] + .01 : lon >= b[0][0] || lon <= b[1][0]);
+function findPlate(d, lonlat) {          // the present-day polygon a location sits on
+  for (const f of d.plates) if (f.e <= 0 && inBounds(f.bounds, lonlat) && d3.geoContains(f.shape, lonlat)) return f;
+  return null;
+}
+function place(d, loc, t) {              // reconstructed position of a location in model d at age t
+  const pkey = 'pl_' + d.key; if (!(pkey in loc)) loc[pkey] = findPlate(d, [loc.lon, loc.lat]);
+  const f = loc[pkey]; if (!f) return {none: true};
+  const r = plateRot(d, f.p, t);
+  return {ll: toLonLat(apply(r.m, toXYZ(loc.lon, loc.lat))), plate: f.p, ok: r.ok, begin: f.b};
+}
+
+/* ---------- map: Robinson, styled as the talk animations ---------- */
+const canvas = $('map'), ctx = canvas.getContext('2d');
+let proj, W = 0, H = 0;
+function makeProj() {
+  proj = d3.geoRobinson().rotate([-S.lon0, 0]);
+  proj.fitExtent([[6, 6], [W - 6, H - 6]], {type: 'Sphere'});
+}
+function resize() {
+  const b = $('fig').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = b.width; H = b.height; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  makeProj(); draw();
+}
+const probe = document.body.appendChild(document.createElement('i')); probe.hidden = true;
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };   // canvas needs a resolved colour
+function rotated(d, feats, t, closed) {
+  const out = [];
+  for (const f of feats) {
+    if (t > f.b || t < f.e) continue;
+    const r = plateRot(d, f.p, t); if (!r.ok && t > 0) continue;
+    for (const ring of f.rings) out.push(ring.xyz.map(v => toLonLat(apply(r.m, v))));
+  }
+  return closed ? {type: 'MultiPolygon', coordinates: out.map(r => [r])} : {type: 'MultiLineString', coordinates: out};
+}
+function teeth(pts, polarity, colour) {   // triangles on the overriding plate's side, as in the talk
+  const side = polarity === 1 ? 1 : -1, SP = 13, SZ = 6.5;
+  let carry = SP / 2; ctx.beginPath();
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i+1]; if (!a || !b) continue;
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+    if (!n || n > W / 3) continue;       // a jump across the map edge
+    const tx = dx / n, ty = dy / n, nx = side * ty, ny = -side * tx;   // left of travel, with screen y pointing down
+    let pos = carry;
+    while (pos < n) {
+      const cx = a[0] + tx * pos, cy = a[1] + ty * pos;
+      ctx.moveTo(cx - tx * SZ / 2, cy - ty * SZ / 2); ctx.lineTo(cx + tx * SZ / 2, cy + ty * SZ / 2); ctx.lineTo(cx + nx * SZ, cy + ny * SZ); ctx.closePath();
+      pos += SP;
+    }
+    carry = pos - n;
+  }
+  ctx.fillStyle = colour; ctx.fill();
+}
+function drawBoundaries(t) {
+  const b = S.bnd[S.key]; if (!b) return null;
+  const last = Math.max(...Object.keys(b.ages).map(Number));
+  const age = Math.min(Math.round(t / b.step) * b.step, last);
+  const segs = b.ages[age]; if (!segs) return null;
+  const path = d3.geoPath(proj, ctx);
+  for (const [k, pol, flat] of segs) {
+    const [, colour, lw] = BOUNDARIES[k] || OTHER_BOUNDARY;
+    const ll = []; for (let i = 0; i < flat.length; i += 2) ll.push([flat[i], flat[i+1]]);
+    ctx.beginPath(); path({type: 'LineString', coordinates: ll}); ctx.strokeStyle = colour; ctx.lineWidth = lw; ctx.stroke();
+    if (k === 0 && pol) teeth(ll.map(p => proj(p)), pol, colour);
+  }
+  return age;
+}
+let shownBoundaryAge = null, legendKey = '';
+function draw() {
+  if (!proj) return;
+  const d = S.data[S.key], t = S.t, path = d3.geoPath(proj, ctx);
+  ctx.clearRect(0, 0, W, H);
+  ctx.beginPath(); path({type: 'Sphere'}); ctx.fillStyle = css('--ocean'); ctx.fill();
+  ctx.beginPath(); path(d3.geoGraticule().step([30, 30])()); ctx.strokeStyle = css('--grid'); ctx.lineWidth = .5; ctx.stroke();
+  shownBoundaryAge = null;
+  if (d) {
+    const conts = rotated(d, d.continents, t, true);
+    ctx.beginPath(); path(conts); ctx.fillStyle = css('--land'); ctx.fill();
+    ctx.beginPath(); path(rotated(d, d.coastlines, t, false)); ctx.strokeStyle = css('--coast'); ctx.lineWidth = .6; ctx.stroke();
+    ctx.beginPath(); path({type: 'MultiLineString', coordinates: conts.coordinates.map(p => p[0])}); ctx.strokeStyle = css('--outline'); ctx.lineWidth = .6; ctx.stroke();
+    shownBoundaryAge = drawBoundaries(t);
+    const pins = [];
+    S.locs.forEach((loc, i) => {
+      const p = place(d, loc, t); if (p.none || (!p.ok && t > 0)) return;
+      const xy = proj(p.ll); if (xy) pins.push({xy, i, name: loc.name});
+    });
+    for (const {xy, i} of pins) {
+      ctx.beginPath(); ctx.arc(xy[0], xy[1], 7, 0, 2 * Math.PI); ctx.fillStyle = COLORS[i % COLORS.length]; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#0b0f16'; ctx.stroke();
+    }
+    ctx.font = '600 14px Barlow, sans-serif'; ctx.lineJoin = 'round';
+    const boxes = [];                     // nudge labels down until they don't overlap one already placed
+    for (const {xy, i, name} of pins) {
+      const label = name.length > 26 ? name.slice(0, 25) + '…' : name, w = ctx.measureText(label).width;
+      const right = xy[0] < W - w - 24, x0 = right ? xy[0] + 11 : xy[0] - 11 - w;
+      let y = xy[1] + 5;
+      while (boxes.some(b => x0 < b.x + b.w && b.x < x0 + w && Math.abs(b.y - y) < 17)) y += 17;
+      boxes.push({x: x0, y, w});
+      if (y !== xy[1] + 5) { ctx.beginPath(); ctx.moveTo(xy[0], xy[1]); ctx.lineTo(right ? x0 - 2 : x0 + w + 2, y - 5); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0f16'; ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.strokeText(label, x0, y); ctx.fillText(label, x0, y);
+    }
+  }
+  ctx.beginPath(); path({type: 'Sphere'}); ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1; ctx.stroke();
+  ctx.font = '12px Barlow, sans-serif'; ctx.fillStyle = css('--onmap'); ctx.textAlign = 'left';
+  for (const lat of [-60, -30, 0, 30, 60]) {     // palaeolatitude lines labelled at the left edge
+    const xy = proj([S.lon0 - 179.9, lat]);
+    if (xy) ctx.fillText(lat === 0 ? 'Equator' : (Math.abs(lat) + '°' + (lat > 0 ? 'N' : 'S')), xy[0] + 6, xy[1] - 3);
+  }
+  drawLegend();
+}
+function drawLegend() {
+  const m = S.models.find(x => x.key === S.key), hasB = m && m.boundaries;
+  const k = S.key + '|' + shownBoundaryAge + '|' + S.t; if (k === legendKey) return; legendKey = k;
+  let h = '<span><i class="sw"></i>continent polygon</span><span><i style="border-color:var(--coast);border-top-width:1.5px"></i>modern coastline, for reference</span>';
+  if (hasB) {
+    h += BOUNDARIES.concat([OTHER_BOUNDARY]).map(([l, c, w]) => `<span><i style="border-color:${c};border-top-width:${Math.max(2, w)}px"></i>${l}${l === 'subduction zone' ? ' (teeth on the overriding plate)' : ''}</span>`).join('');
+    if (shownBoundaryAge !== null && shownBoundaryAge !== S.t) h += `<span>Plate boundaries are saved every 5 million years; these are at ${shownBoundaryAge} Ma.</span>`;
+  } else if (m) h += '<span>This reconstruction has no plate boundaries to show.</span>';
+  $('legend').innerHTML = h;
+}
+
+/* ---------- clicking the map adds the present-day location under the cursor at this age ---------- */
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, lon0: S.lon0, moved: false}; });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return; const dx = e.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) > 5) { drag.moved = true; canvas.setPointerCapture(e.pointerId); }
+  if (drag.moved) { S.lon0 = ((drag.lon0 - dx * 360 / W) + 540) % 360 - 180; S.userTurned = true; makeProj(); draw(); }
+});
+canvas.addEventListener('pointercancel', () => drag = null);
+canvas.addEventListener('pointerup', e => {
+  const wasDrag = drag && drag.moved; drag = null; if (wasDrag) return;
+  const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  const ll = proj.invert([x, y]); if (!ll || isNaN(ll[0])) return;
+  const back = proj(ll); if (!back || Math.hypot(back[0] - x, back[1] - y) > 2) return;   // outside the map outline
+  const d = S.data[S.key]; if (!d) return;
+  const v = toXYZ(ll[0], ll[1]);
+  for (const f of d.plates) {
+    if (S.t > f.b || S.t < f.e) continue;
+    const r = plateRot(d, f.p, S.t); if (!r.ok && S.t > 0) continue;
+    const today = toLonLat(applyT(r.m, v));   // undo the rotation: where that spot is today
+    if (inBounds(f.bounds, today) && d3.geoContains(f.shape, today)) { setStatus(''); addLoc('', today[1], today[0]); return; }
+  }
+  setStatus('No plate polygon there at this age in this model.');
+});
+
+/* ---------- locations panel ---------- */
+const fmt = (v, pos, neg) => Math.abs(v).toFixed(1) + '°' + (v >= 0 ? pos : neg);
+function addLoc(name, lat, lon) {
+  lon = ((lon + 540) % 360) - 180;
+  S.locs.push({name: name || `${fmt(lat, 'N', 'S')} ${fmt(lon, 'E', 'W')}`, lat: +lat, lon: +lon});
+  if (!S.userTurned) centre(true); render();
+}
+function renderLocs() {
+  const d = S.data[S.key];
+  if (!S.locs.length) { $('locs').innerHTML = '<p class="empty">No locations yet. Add one below or click the map.</p>'; return; }
+  $('locs').innerHTML = S.locs.map((loc, i) => {
+    const p = d ? place(d, loc, S.t) : {none: true};
+    let big = '–', small = '', flag = '';
+    if (p.none) flag = 'Not on any plate polygon in this model.';
+    else if (!p.ok && S.t > 0) flag = `No rotation for plate ${p.plate} at ${S.t} Ma in this model.`;
+    else {
+      big = fmt(p.ll[1], 'N', 'S'); small = `palaeolongitude ${fmt(p.ll[0], 'E', 'W')} · plate ${p.plate}`;
+      if (S.t > p.begin) flag = `This model's polygon for this crust begins at ${p.begin} Ma, younger than ${S.t} Ma. The rotation is shown anyway; treat with care.`;
+    }
+    return `<div class="loc"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>
+      <div><div class="lname">${esc(loc.name)}</div><div class="lnow">today ${fmt(loc.lat, 'N', 'S')} ${fmt(loc.lon, 'E', 'W')}</div></div>
+      <div class="plat">${big}<small>${esc(small)}</small></div>
+      ${flag ? `<div class="flag">${esc(flag)}</div>` : ''}
+      <button class="del" data-i="${i}" aria-label="Remove ${esc(loc.name)}" title="Remove">×</button></div>`;
+  }).join('');
+}
+$('locs').addEventListener('click', e => { const b = e.target.closest('.del'); if (b) { S.locs.splice(+b.dataset.i, 1); render(); } });
+$('addform').addEventListener('submit', e => {
+  e.preventDefault(); const lat = parseFloat($('flat').value), lon = parseFloat($('flon').value);
+  if (!(Math.abs(lat) <= 90) || isNaN(lon)) return;
+  addLoc($('fname').value.trim(), lat, lon); $('fname').value = $('flat').value = $('flon').value = '';
+});
+
+/* ---------- palaeolatitude chart: older on the left, as in GPlates ---------- */
+const svg = $('chartsvg');
+function series(d, loc) {
+  const out = [], step = d.max_age > 1200 ? 4 : 2;
+  for (let t = 0; t <= d.max_age; t += step) { const p = place(d, loc, t); out.push(p.none || (!p.ok && t > 0) ? null : [t, p.ll[1]]); }
+  return out;
+}
+let xScale;
+function drawChart() {
+  const Wc = svg.clientWidth, Hc = svg.clientHeight; if (!Wc || !S.models.length) return;
+  const m = {l: 46, r: 16, t: 12, b: 30}, maxAge = Math.max(...S.models.map(x => x.max_age));
+  xScale = d3.scaleLinear([maxAge, 0], [m.l, Wc - m.r]);
+  const y = d3.scaleLinear([-90, 90], [Hc - m.b, m.t]);
+  let s = '';
+  for (const v of [-90, -60, -30, 0, 30, 60, 90]) s += `<line x1="${m.l}" x2="${Wc - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="${v === 0 ? 1.6 : .8}"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v === 0 ? '0°' : Math.abs(v) + '°' + (v > 0 ? 'N' : 'S')}</text>`;
+  for (const v of xScale.ticks(Wc < 520 ? 5 : 10)) s += `<text x="${xScale(v)}" y="${Hc - 9}" text-anchor="middle">${v}${v === 0 ? ' Ma' : ''}</text>`;
+  const line = d3.line().defined(p => p).x(p => xScale(p[0])).y(p => y(p[1]));
+  for (const k of [...S.models.map(x => x.key).filter(k => k !== S.key), S.key]) {
+    const d = S.data[k]; if (!d) continue;
+    S.locs.forEach((loc, i) => { s += `<path d="${line(series(d, loc))}" fill="none" stroke="${COLORS[i % COLORS.length]}" ${k === S.key ? 'stroke-width="2.6"' : `stroke-width="${dashOf(k).cap === 'round' ? 2.2 : 1.4}" stroke-dasharray="${dashOf(k).dash}" stroke-linecap="${dashOf(k).cap}" opacity=".85"`}/>`; });
+  }
+  const xt = xScale(S.t), flip = xt > Wc - 70;
+  s += `<line x1="${xt}" x2="${xt}" y1="${m.t}" y2="${Hc - m.b}" stroke="#ffffff" stroke-width="1.5"/>`;
+  s += `<text x="${xt + (flip ? -6 : 6)}" y="${m.t + 14}" text-anchor="${flip ? 'end' : 'start'}" style="fill:#ffffff;font-weight:600">${S.t} Ma</text>`;
+  svg.innerHTML = s;
+  const sample = k => k === S.key ? '<line x1="1" x2="33" y1="5" y2="5" stroke="currentColor" stroke-width="2.6"/>'
+    : `<line x1="2" x2="33" y1="5" y2="5" stroke="currentColor" stroke-width="${dashOf(k).cap === 'round' ? 2.2 : 1.4}" stroke-dasharray="${dashOf(k).dash}" stroke-linecap="${dashOf(k).cap}"/>`;
+  $('key').innerHTML = S.models.map(x => `<span style="display:inline-flex;align-items:center;gap:6px"><svg width="34" height="10" aria-hidden="true">${sample(x.key)}</svg>${esc(x.name)}${S.data[x.key] ? '' : ' (loading…)'}${x.key === S.key ? ' (chosen)' : ''}</span>`).join('') + '<span>Older ages on the left, as in GPlates</span>';
+}
+let chartDrag = false;
+const chartAge = e => { const b = svg.getBoundingClientRect(); setAge(Math.round(xScale.invert(e.clientX - b.left))); };
+svg.addEventListener('pointerdown', e => { chartDrag = true; svg.setPointerCapture(e.pointerId); chartAge(e); });
+svg.addEventListener('pointermove', e => { if (chartDrag) chartAge(e); });
+svg.addEventListener('pointerup', () => chartDrag = false);
+
+/* ---------- controls ---------- */
+function setStatus(msg) { $('status').textContent = msg; }
+function maxAge() { return (S.models.find(m => m.key === S.key) || {max_age: 1000}).max_age; }
+function setMax() { $('slider').max = $('age').max = maxAge(); $('smax').textContent = maxAge() + ' Ma'; }
+function setAge(t) {
+  S.t = Math.max(0, Math.min(maxAge(), Math.round(+t || 0)));
+  $('age').value = $('slider').value = S.t; $('bigage').innerHTML = `${S.t}<small>Ma</small>`;
+  if (!S.userTurned) centre(true); render();
+}
+function centre(quiet) {
+  const d = S.data[S.key]; if (!d || !S.locs.length) return;
+  const pts = S.locs.map(l => place(d, l, S.t)).filter(p => !p.none && (p.ok || S.t === 0)).map(p => p.ll);
+  if (!pts.length) return;
+  S.lon0 = Math.round(d3.geoCentroid({type: 'MultiPoint', coordinates: pts})[0]);
+  if (!quiet) S.userTurned = false;
+  makeProj();
+}
+function shareLink() {
+  const q = new URLSearchParams({m: S.key, t: S.t});
+  if (S.locs.length) q.set('p', S.locs.map(l => `${l.name.replace(/[;:]/g, ' ')}:${l.lat.toFixed(4)},${l.lon.toFixed(4)}`).join(';'));
+  return location.href.split(/[?#]/)[0] + '?' + q.toString();
+}
+function render() { draw(); renderLocs(); drawChart(); $('sharelink').value = shareLink(); }
+$('age').addEventListener('change', e => setAge(e.target.value));
+$('slider').addEventListener('input', e => setAge(e.target.value));
+$('model').addEventListener('change', async e => {
+  S.key = e.target.value; setStatus('Loading…');
+  try { await load(S.key); setStatus(''); } catch (err) { setStatus('Could not load this reconstruction.'); }
+  setMax(); loadBoundaries(S.key); legendKey = ''; setAge(S.t);
+});
+$('centre').onclick = () => { centre(); draw(); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('sharelink').value); $('copy').textContent = 'Copied'; } catch (e) { $('sharelink').select(); $('copy').textContent = 'Select & copy'; } setTimeout(() => $('copy').textContent = 'Copy', 1800); };
+let last = 0;
+function tick(now) {                     // play runs from older to younger, left to right
+  if (!S.playing) return;
+  if (now - last > 45) { last = now; const next = S.t - 2; if (next < 0) { setAge(0); S.playing = false; $('play').textContent = 'Play'; return; } setAge(next); }
+  requestAnimationFrame(tick);
+}
+$('play').onclick = () => { S.playing = !S.playing; $('play').textContent = S.playing ? 'Pause' : 'Play'; if (S.playing) { if (S.t <= 0) setAge(maxAge()); requestAnimationFrame(tick); } };
+if (matchMedia('(prefers-color-scheme: dark)').addEventListener) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+const ro = new ResizeObserver(() => { resize(); drawChart(); }); ro.observe($('fig')); ro.observe(svg);
+
+/* ---------- start ---------- */
+(async function start() {
+  const q = new URLSearchParams(location.search);
+  try { S.models = await (await fetch('data/models.json')).json(); }
+  catch (e) { setStatus('Could not load the reconstructions. The page must be opened from a web server.'); return; }
+  $('model').innerHTML = S.models.map(m => `<option value="${esc(m.key)}">${esc(m.name)}, 0–${m.max_age} Ma</option>`).join('');
+  $('cites').innerHTML = S.models.map(m => `<p>${esc(m.cite)}</p>`).join('') + '<p>Cao et al. (2024) follows Merdith et al. (2021) before 1000 Ma, so the two agree there; Scotese is the independent comparison.</p>';
+  S.key = S.models.some(m => m.key === q.get('m')) ? q.get('m') : 'merdith2021';
+  $('model').value = S.key;
+  S.locs = q.get('p') ? q.get('p').split(';').map(s => { const [n, c] = s.split(':'); const [la, lo] = (c || '').split(',').map(Number); return {name: n, lat: la, lon: lo}; }).filter(l => Math.abs(l.lat) <= 90 && !isNaN(l.lon)) : DEFAULT_LOCS.map(l => ({...l}));
+  setStatus('Loading…');
+  await load(S.key); setStatus('');
+  setMax(); loadBoundaries(S.key);
+  resize(); setAge(q.has('t') ? q.get('t') : 822);
+  for (const m of S.models) if (!S.data[m.key]) load(m.key).then(drawChart).catch(() => {});
+})().catch(e => setStatus('Something went wrong: ' + e.message));
+}
+</script>
+</body>
+</html>
